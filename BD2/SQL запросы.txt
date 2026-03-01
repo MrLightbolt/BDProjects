@@ -1,0 +1,102 @@
+1. Средний балл каждого студента:
+
+SELECT 
+    s.studentID,
+    s.Name,
+    s.lastName,
+    ROUND(AVG(sh.mark), 2) AS average_mark,
+    COUNT(sh.homeworkID) AS homework_count
+FROM Students s
+JOIN Students_Homeworks sh ON s.studentID = sh.studentID
+GROUP BY s.studentID
+ORDER BY average_mark DESC;
+
+
+2. Лучший студент на каждом курсе
+
+SELECT 
+    c.courseName,
+    s.studentID,
+    s.Name,
+    s.lastName,
+    AVG(sh.mark) AS avg_mark
+FROM Courses c
+JOIN Students_Courses sc ON c.courseID = sc.courseID
+JOIN Students s ON sc.studentID = s.studentID
+JOIN Students_Homeworks sh ON s.studentID = sh.studentID
+JOIN Homeworks_Courses hc ON sh.homeworkID = hc.homeworkID
+WHERE hc.courseID = c.courseID
+GROUP BY c.courseID, s.studentID
+HAVING avg_mark = (
+    SELECT MAX(avg_mark_sub)
+    FROM (
+        SELECT AVG(sh2.mark) AS avg_mark_sub
+        FROM Students_Homeworks sh2
+        JOIN Homeworks_Courses hc2 
+            ON sh2.homeworkID = hc2.homeworkID
+        WHERE hc2.courseID = c.courseID
+        GROUP BY sh2.studentID
+    )
+);
+
+
+3. Нагрузка преподавателей (сколько студентов они обучают)
+
+SELECT 
+    p.professorID,
+    p.Name,
+    p.lastName,
+    COUNT(DISTINCT sc.studentID) AS total_students,
+    COUNT(DISTINCT c.courseID) AS total_courses
+FROM Professors p
+LEFT JOIN Courses c ON p.professorID = c.professorID
+LEFT JOIN Students_Courses sc ON c.courseID = sc.courseID
+GROUP BY p.professorID
+ORDER BY total_students DESC;
+
+
+4. Самый сложный курс (по среднему баллу)
+
+SELECT 
+    c.courseID,
+    c.courseName,
+    ROUND(AVG(sh.mark), 2) AS average_mark
+FROM Courses c
+JOIN Homeworks_Courses hc ON c.courseID = hc.courseID
+JOIN Students_Homeworks sh ON hc.homeworkID = sh.homeworkID
+GROUP BY c.courseID
+ORDER BY average_mark ASC
+LIMIT 1;
+
+
+5. Лучший преподаватель (по среднему баллу студентов)
+
+SELECT 
+    p.professorID,
+    p.Name,
+    p.lastName,
+    ROUND(AVG(sh.mark), 2) AS avg_student_mark
+FROM Professors p
+JOIN Courses c ON p.professorID = c.professorID
+JOIN Homeworks_Courses hc ON c.courseID = hc.courseID
+JOIN Students_Homeworks sh ON hc.homeworkID = sh.homeworkID
+GROUP BY p.professorID
+HAVING COUNT(sh.mark) > 10
+ORDER BY avg_student_mark DESC
+LIMIT 1;
+
+
+6. Студенты выше среднего уровня университета
+
+SELECT 
+    s.studentID,
+    s.Name,
+    s.lastName,
+    AVG(sh.mark) AS student_avg
+FROM Students s
+JOIN Students_Homeworks sh ON s.studentID = sh.studentID
+GROUP BY s.studentID
+HAVING student_avg > (
+    SELECT AVG(mark)
+    FROM Students_Homeworks
+);
